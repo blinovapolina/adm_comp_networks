@@ -1,0 +1,75 @@
+name: observability-lab1
+services:
+  nextcloud:
+    image: nextcloud:32.0-apache
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - nextcloud-html:/var/www/html
+      - nextcloud-data:/var/www/html/data
+  loki:
+    image: grafana/loki:3.5.0
+    command: -config.file=/etc/loki/lab.yaml
+    volumes:
+      - loki-data:/loki
+      - ./loki.yaml:/etc/loki/lab.yaml:ro
+  alloy:
+    image: grafana/alloy:v1.8.3
+    user: "0"
+    command: [run, --storage.path=/var/lib/alloy/data, /etc/alloy/config.alloy]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - nextcloud-data:/opt/nc_data:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+  grafana:
+    image: grafana/grafana:11.6.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./datasources.yaml:/etc/grafana/provisioning/datasources/lab.yaml:ro
+  postgres-zabbix:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:?Set ZABBIX_DB_PASSWORD in .env}
+      POSTGRES_DB: zabbix
+    volumes:
+      - zabbix-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "zabbix", "-d", "zabbix"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:ubuntu-7.0-latest
+    depends_on:
+      postgres-zabbix:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: postgres-zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:?Set ZABBIX_DB_PASSWORD in .env}
+      POSTGRES_DB: zabbix
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:ubuntu-7.0-latest
+    depends_on:
+      - zabbix-server
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: postgres-zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:?Set ZABBIX_DB_PASSWORD in .env}
+      POSTGRES_DB: zabbix
+      PHP_TZ: Europe/Moscow
+volumes:
+  nextcloud-html:
+  nextcloud-data:
+  loki-data:
+  alloy-data:
+  grafana-data:
+  zabbix-db:

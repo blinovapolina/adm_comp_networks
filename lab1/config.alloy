@@ -1,0 +1,15 @@
+local.file_match "nextcloud" {
+  path_targets = [{
+    "__path__" = "/opt/nc_data/nextcloud.log",
+    "job"      = "nextcloud_logs",
+  }]
+}
+loki.source.file "nextcloud" {
+  targets    = local.file_match.nextcloud.targets
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
