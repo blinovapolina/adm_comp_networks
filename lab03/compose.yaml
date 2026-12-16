@@ -1,0 +1,72 @@
+name: lab03-ha
+
+x-postgres: &postgres
+  image: lab03-ha-patroni:15
+  environment:
+    PATRONI_SUPERUSER_PASSWORD: ${PG_ADMIN_PASSWORD:?Copy env.example to .env}
+    PATRONI_REPLICATION_PASSWORD: ${PG_REPL_PASSWORD:?Copy env.example to .env}
+  depends_on:
+    zoo:
+      condition: service_healthy
+  expose:
+    - "8008"
+  stop_grace_period: 40s
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8008/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+services:
+  zoo:
+    image: zookeeper:3.9
+    environment:
+      ZOO_4LW_COMMANDS_WHITELIST: srvr,ruok
+      ZOO_ADMINSERVER_ENABLED: "false"
+    volumes:
+      - zk-data:/data
+      - zk-log:/datalog
+    healthcheck:
+      test: ["CMD-SHELL", "zkServer.sh status >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+      start_period: 10s
+
+  pg1:
+    <<: *postgres
+    build: .
+    hostname: pg1
+    command: ["/etc/patroni/postgres0.yml"]
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pg1-data:/var/lib/postgresql/data
+
+  pg2:
+    <<: *postgres
+    pull_policy: never
+    hostname: pg2
+    command: ["/etc/patroni/postgres1.yml"]
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pg2-data:/var/lib/postgresql/data
+
+  haproxy:
+    image: lab03-ha-proxy:3.0
+    build:
+      context: .
+      dockerfile: Dockerfile.haproxy
+    depends_on:
+      - pg1
+      - pg2
+    ports:
+      - "127.0.0.1:15432:5432"
+      - "127.0.0.1:7001:7000"
+
+volumes:
+  zk-data:
+  zk-log:
+  pg1-data:
+  pg2-data:
