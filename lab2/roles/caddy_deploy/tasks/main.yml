@@ -1,0 +1,38 @@
+---
+- name: Install Caddy from Debian repositories
+  ansible.builtin.apt:
+    name: caddy
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+- name: Create directories for certificates and logs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: caddy
+    group: caddy
+    mode: '0750'
+  loop:
+    - /var/lib/caddy/data
+    - /var/lib/caddy/config
+    - /var/log/caddy
+- name: Deploy the home page
+  ansible.builtin.copy:
+    src: index.html
+    dest: "{{ site_root }}/index.html"
+    mode: '0644'
+- name: Install the Caddyfile from the template
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: '0644'
+    validate: /usr/bin/caddy adapt --adapter caddyfile --config %s
+  notify: Reload Caddy
+- name: Check Caddy process status
+  ansible.builtin.command: supervisorctl status caddy
+  register: caddy_status
+  changed_when: false
+  failed_when: caddy_status.rc not in [0, 3]
+- name: Start Caddy
+  ansible.builtin.command: supervisorctl start caddy
+  when: "'RUNNING' not in caddy_status.stdout"
