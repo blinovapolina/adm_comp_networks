@@ -1,0 +1,5 @@
+---
+domain_name: localhost
+https_port: 8443
+site_root: /usr/share/caddy
+access_log: /var/log/caddy/access.log

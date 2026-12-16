@@ -1,0 +1,13 @@
+name: adm-lab2
+services:
+  server:
+    build: .
+    healthcheck:
+      test: ["CMD", "supervisorctl", "-c", "/etc/supervisor/supervisord.conf", "pid"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - .:/lab:ro
+    ports:
+      - "127.0.0.1:8443:8443"

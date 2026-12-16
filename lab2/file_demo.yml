@@ -1,0 +1,24 @@
+---
+- name: Create, check, change and delete a lab file
+  hosts: my_servers
+  gather_facts: false
+  vars:
+    demo_file: /tmp/adm-lab2-demo.txt
+  tasks:
+    - name: Create the file with its initial text
+      ansible.builtin.copy:
+        dest: "{{ demo_file }}"
+        content: "First version\n"
+    - name: Read and verify the initial text
+      ansible.builtin.command: "cat {{ demo_file }}"
+      register: initial
+      changed_when: false
+      failed_when: initial.stdout != 'First version'
+    - name: Change the text before deletion
+      ansible.builtin.copy:
+        dest: "{{ demo_file }}"
+        content: "Second version\n"
+    - name: Delete the file
+      ansible.builtin.file:
+        path: "{{ demo_file }}"
+        state: absent

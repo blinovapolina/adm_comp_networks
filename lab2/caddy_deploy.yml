@@ -1,0 +1,6 @@
+---
+- name: Install and configure Caddy
+  hosts: my_servers
+  gather_facts: false
+  roles:
+    - caddy_deploy
